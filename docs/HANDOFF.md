@@ -27,9 +27,9 @@
 | データの読み書き | `src/services` | 約束(`IScheduleDataService.ts`)、プレビュー用(`MemoryScheduleService.ts`)、SharePoint 用(`SharePointScheduleService.ts`・`spMapping.ts`)、列の内部名(`spConfig.ts`) |
 | WEBパーツ本体 | `src/webparts/scheduleBoard` | 組み立てと日本語の設定画面 |
 | プレビュー | `preview/` | 架空の53名のダミーデータ、1ファイルのHTMLを作るスクリプト。「管理者として見る」「保存を失敗させる」の切り替え付き |
-| 手順書 | `docs/` | `LIST_SETUP.md`(リストの作り方・内部名の確かめ方・設定項目)、`DEPLOY.md`(登録・展開・うまくいかないとき)、`test-checklist.html`(実機テスト56項目)、`IMPROVEMENT_PLAN.md`(改修案) |
+| 手順書 | `docs/` | `LIST_SETUP.md`(リストの作り方・内部名の確かめ方・設定項目)、`DEPLOY.md`(登録・展開・うまくいかないとき)、`test-checklist.html`(実機テスト59項目)、`IMPROVEMENT_PLAN.md`(改修案) |
 
-- テスト:167件(`npm run build` で実行)
+- テスト:182件(`npm run build` で実行)
 - **SharePoint の実機で動作中**(テスト用ページ `SitePages/Schedule-Board.aspx`、全幅のセクション)。実機テスト(`docs/test-checklist.html`)は開発者が実施済み。
   行動予定リスト・会社休日リストは作成済み、インデックス(行動予定リスト・作業員の行き先リストの日付列)も設定済み
 - 会社でいちばん多い画面:ノートPC・表示倍率125%・ブラウザ全画面(高さが低いので、重ねる画面などはこの大きさで確かめる)
@@ -42,7 +42,9 @@
 - 機能追加の候補:祝日の自動登録(Power Automate の手順書)、繰り返しの予定、印刷用の表示 など(CLAUDE.md フェーズ5以降)
 - コードレビュー(2026-11-22、PR #20 の範囲)で**直さなかった指摘**(開発者判断。必要になったら):
   作業員の札の補足で「早退」などの文字がくり返される(例 札「早退」+補足「早退 15時」)
-- **総務の休暇一覧(別リポジトリで開発予定)のあと**:休暇情報共有リストに足す「開始時刻」「終了時刻」(StartTime/EndTime)を読み、行動予定表の遅刻・早退などの札にも時刻を出す(開発者の要望 2026-11-26。新しい画面を優先)
+- 休暇一覧のセッションからの申し送り(`leave-board-webpart` の `docs/TO_SCHEDULE_BOARD.md`、2026-12-01)のうち、**まだやっていないもの**(開発者が今回は選ばなかった):
+  秒つきの時刻「09:30:00」をそろえる(`normalizeTime`)/削除の確認中に Esc を押すと登録画面ごと閉じる(確認だけ閉じるようにする)。
+  同じ文書の「読み込み中にマスを押す」「見出しへのフォーカスが移り直す」は、行動予定表では起きないことを確かめた(読み込み中は表を押せない・フォーカスは開いたときだけ)
 - Teams のタブは後回し(開発者回答:SharePoint がやっと定着してきたので)
 - 開発者は「機能追加」を好む。見た目の大きな改修は案Aで済み
 
@@ -254,6 +256,12 @@
   UTC の0時(日本時間の9時)で書いていたため、Power Apps などで「日付 = ◯◯」と絞ると、この画面から入れた予定が出なかった(休暇一覧で同じ問題を直し実機確認済み)。
   `spMapping.ts` の `dateKeyToSp`・`SITE_UTC_OFFSET_HOURS`。読み方と取り出す範囲は変えていない(前の書き方の行もそのまま正しく読める)。
   確かめ方:`<サイト>/_api/web/lists/getbytitle('行動予定')/items?$select=Id,StartDate,EndDate&$orderby=Id desc&$top=10` で、新しく入れた行が `…T15:00:00Z`
+  - 同じ版で(申し送りの2・3。開発者が見せ方を選択 2026-12-01):**休暇の札に時刻を出す**。休暇情報共有リストの StartTime/EndTime を読む(`spConfig.ts`・`mapLeave`。'9:30'・全角はそろえる)。
+    札の時刻は休暇一覧と同じ計算(`core/leaveRules.ts` の `leaveWindow`・`leaveTimeText`、`core/workHours.ts`):入っている時刻を優先、なければ会社の時間から決め、
+    会社の時間と同じ端は省く(遅刻「〜10:00」、早退「15:00〜」、ふつうの午前休・午後休は時刻なし)。**札の中にいつも出す**(週間表示も。`ILeaveBadge.timeText`・`ScheduleCell.tsx` の `BadgeText`)。
+    会社の時間は WEBパーツの設定(`workStart`・`lunchStart`・`lunchEnd`・`workEnd`。休暇一覧と同じ名前。`ICellRuleOptions.workHours`)
+  - 同じ版で:休暇リストの**知らない選択肢**(将来の「時間休」など)を捨てずに、選択肢の文字のまま札にする(`LeaveKind` の `other`・`ILeave.kindLabel`。区分のボタンの「休暇」には入れない)
+  - プレビュー:土木部の1〜4人目・6人目、企画室の1人目(時間休)、自分(午後休 13:00〜17:30 で時刻なし)、総務部の4人目(時刻が空の午後休)
 - スマホ幅では最初に日表示(CLAUDE.md 6-7)
 - 6-2:総務の「1日」休暇と単発予定が重なったら**休暇を優先**で決定(WEBパーツの設定で切り替え可能)
 - 自分たちで作るリストは **URL(`Lists/〜`)で探す**(表示名を「行動予定」に変えても動くように)。既存のリストは名前で探す
