@@ -855,6 +855,13 @@ button.leaveBadge {
   cursor: pointer;
 }
 
+// 札の時刻(例「遅刻 〜10:00」)。文言より少し細く。ver 0.9.6
+.badgeTime {
+  margin-left: 4px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .badgeRemarks {
   margin-top: 2px;
   padding: 2px 6px;

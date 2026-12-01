@@ -46,15 +46,19 @@ export function spDateToKey(value: unknown): DateKey | undefined {
   return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
 }
 
+/** サイトの時刻と世界標準時(UTC)の差(時間)。日本のサイト(+9時間・夏時間なし)の前提 */
+export const SITE_UTC_OFFSET_HOURS = 9;
+
 /**
  * 'YYYY-MM-DD' → 「日付のみ」の列に書き込む値。
- * UTC の 0時(日本時間の 9時)にする。
- * - 日本のサイトでは、その日の日付として保存される
- * - そのまま返ってきても、0時(日本時間)にそろえて返ってきても、spDateToKey で同じ日付に戻る
- * (日本より西の、時差がマイナスのサイトでは1日ずれるが、このWEBパーツは日本のサイトで使う前提)
+ * **サイトの時刻の 0時**(日本なら前の日の 15:00Z)にする。SharePoint の画面や Power Apps で入れた行と同じ形。
+ * - ver 0.9.5 までは UTC の 0時(日本時間の 9時)で書いていた。リストの画面では同じ日付に見えるが、
+ *   Power Apps などで「日付 = ◯◯」と絞ると9時間ずれて出てこなかった(休暇一覧で見つかった問題)
+ * - 読むとき(spDateToKey)は、前の書き方の行も今の書き方の行も同じ日付に戻る
  */
 export function dateKeyToSp(key: DateKey): string {
-  return key + 'T00:00:00Z';
+  const t = Date.parse(key + 'T00:00:00Z') - SITE_UTC_OFFSET_HOURS * HOUR;
+  return new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
 /**
@@ -213,14 +217,28 @@ export function mapLeave(row: ISpRow, f: ILeaveFields): ILeave | undefined {
   const id = num(row.Id);
   const workerId = num(row[lookupIdField(f.worker)]);
   const date = spDateToKey(row[f.date]);
-  const kind = parseLeaveKind(text(row[f.kind]));
+  // 知らない選択肢は捨てずに other(選択肢の文字のまま札にする。ver 0.9.6)。空欄の行は出さない
+  const kindLabel = text(row[f.kind]).trim();
+  const kind = parseLeaveKind(kindLabel);
   if (id === undefined || workerId === undefined || !date || !kind) {
     return undefined;
   }
   const leave: ILeave = { id, workerId, date, kind };
+  if (kind === 'other') {
+    leave.kindLabel = kindLabel;
+  }
   const remarks = text(row[f.remarks]).trim();
   if (remarks) {
     leave.remarks = remarks;
+  }
+  // 休みの時刻(ver 0.9.6)。'9:30'・全角も 'HH:MM' にそろえる。読めない文字(「8時」など)はそのまま入れ、札の計算で入っていないものとして扱う
+  const startTime = normalizeTime(text(row[f.startTime]));
+  const endTime = normalizeTime(text(row[f.endTime]));
+  if (startTime) {
+    leave.startTime = startTime;
+  }
+  if (endTime) {
+    leave.endTime = endTime;
   }
   return leave;
 }

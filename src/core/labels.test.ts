@@ -26,7 +26,14 @@ describe('リストの選択肢の読み取り', () => {
     expect(parseLeaveKind('午後')).toBe('afternoon');
     expect(parseLeaveKind('遅刻')).toBe('late');
     expect(parseLeaveKind('早退')).toBe('early');
-    expect(parseLeaveKind('半日')).toBeUndefined();
+  });
+
+  it('知らない選択肢は捨てずに other(ver 0.9.6)。空欄は undefined', () => {
+    expect(parseLeaveKind('時間休')).toBe('other');
+    expect(parseLeaveKind('半日')).toBe('other');
+    expect(parseLeaveKind('')).toBeUndefined();
+    expect(parseLeaveKind('  ')).toBeUndefined();
+    expect(parseLeaveKind(undefined)).toBeUndefined();
   });
 });
 

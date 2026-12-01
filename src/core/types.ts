@@ -67,8 +67,11 @@ export interface ICompanyHoliday {
   kindLabel?: string;
 }
 
-/** 休暇の種類:1日/午前/午後/遅刻/早退 */
-export type LeaveKind = 'fullDay' | 'morning' | 'afternoon' | 'late' | 'early';
+/**
+ * 休暇の種類:1日/午前/午後/遅刻/早退。
+ * other は、リストに足された知らない選択肢(将来の「時間休」など)。行は捨てずに、選択肢の文字のまま札にする(ver 0.9.6。休暇一覧と同じ)
+ */
+export type LeaveKind = 'fullDay' | 'morning' | 'afternoon' | 'late' | 'early' | 'other';
 
 /** 休暇(総務の休暇情報共有リストの1行) */
 export interface ILeave {
@@ -76,8 +79,16 @@ export interface ILeave {
   workerId: number;
   date: DateKey;
   kind: LeaveKind;
+  /** AcquisitionTime の選択肢の文字そのまま(other のときの札の文字に使う) */
+  kindLabel?: string;
   /** 時間などの補足(Remarks) */
   remarks?: string;
+  /**
+   * 休みの時刻(StartTime/EndTime。'HH:MM')。休暇一覧が登録するときに入る(ver 0.9.6 から読む)。
+   * 前に入れた行・別のアプリで入れた行は空のことがある
+   */
+  startTime?: string;
+  endTime?: string;
   /**
    * 作業員の行き先リストに「早退」「遅刻」「休暇 午後」などと書かれた行から作ったもの(ver 0.9.0)。
    * 総務の休暇リストに同じ種類があれば、そちらだけを出す
@@ -112,9 +123,14 @@ export interface IDayInfo {
 /** 休暇の「午前休」などのバッジ */
 export interface ILeaveBadge {
   kind: LeaveKind;
-  /** 表示する文言(午前休/午後休/遅刻/早退) */
+  /** 表示する文言(午前休/午後休/遅刻/早退。知らない種類は選択肢の文字) */
   label: string;
-  /** 補足(時刻など)。週間表示ではマウスを乗せたとき/タップしたときに出す */
+  /**
+   * 札の横に小さく出す時刻(例 遅刻 '〜10:00'、早退 '15:00〜')。会社の時間のとおりの午前休・午後休や、時刻がわからないときは省略。
+   * 週間表示・日表示とも、いつも出す(ver 0.9.6)
+   */
+  timeText?: string;
+  /** 補足(Remarks)。週間表示ではマウスを乗せたとき/タップしたときに出す */
   remarks?: string;
 }
 

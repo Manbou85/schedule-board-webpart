@@ -50,20 +50,34 @@ export const EntryBox: React.FC<IEntryBoxProps> = ({ entry, onEdit, className, s
     </div>
   );
 
+/** 札の文字:文言+時刻(例「遅刻 〜10:00」。時刻は週間表示・日表示ともいつも出す。ver 0.9.6) */
+const BadgeText: React.FC<{ badge: ILeaveBadge }> = ({ badge }) => (
+  <>
+    {badge.label}
+    {badge.timeText && <span className={styles.badgeTime}>{badge.timeText}</span>}
+  </>
+);
+
 /**
  * 午前休などのバッジ。
- * 週間表示:補足(時刻など)はマウスを乗せる/タップすると出る
+ * 週間表示:補足(Remarks)はマウスを乗せる/タップすると出る
  * 日表示(showRemarks):補足を常に出す
  */
 export const LeaveBadge: React.FC<{ badge: ILeaveBadge; showRemarks?: boolean }> = ({ badge, showRemarks }) => {
   const [open, setOpen] = React.useState(false);
   if (!badge.remarks) {
-    return <span className={styles.leaveBadge}>{badge.label}</span>;
+    return (
+      <span className={styles.leaveBadge}>
+        <BadgeText badge={badge} />
+      </span>
+    );
   }
   if (showRemarks) {
     return (
       <span className={styles.badgeInline}>
-        <span className={styles.leaveBadge}>{badge.label}</span>
+        <span className={styles.leaveBadge}>
+          <BadgeText badge={badge} />
+        </span>
         <span className={styles.badgeRemarksInline}>{badge.remarks}</span>
       </span>
     );
@@ -80,7 +94,7 @@ export const LeaveBadge: React.FC<{ badge: ILeaveBadge; showRemarks?: boolean }>
           setOpen(!open);
         }}
       >
-        {badge.label}
+        <BadgeText badge={badge} />
         <Icon name="info" size={13} className={styles.badgeInfo} />
       </button>
       {open && <span className={styles.badgeRemarks}>{badge.remarks}</span>}
