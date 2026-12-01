@@ -139,10 +139,14 @@ export interface ILeaveBadge {
  * kind で表示の種類を分ける(6-2 の表示ルール)。
  */
 export type CellContent =
-  | { kind: 'leave'; leave: ILeave }
-  | { kind: 'holidayWork'; holidayWork: IHolidayWork; timeText: string }
+  /**
+   * hidden:総務の「1日」休暇・休日出勤に隠れた、本人の単発の予定(ver 0.9.7)。
+   * 画面では本人と管理者にだけ薄く出して、変更・削除できるようにする(ほかの人には出さない)
+   */
+  | { kind: 'leave'; leave: ILeave; hidden?: IScheduleEntry[] }
+  | { kind: 'holidayWork'; holidayWork: IHolidayWork; timeText: string; hidden?: IScheduleEntry[] }
   /** finishedIds:戻り(終了)の時刻を過ぎた今日の予定。薄く表示する */
-  /** underlying:単発の予定に隠れている、その日の長期の予定(人数のまとめで「今どこか」を決めるときに使う) */
+  /** underlying:単発の予定に隠れている、その日の長期の予定(検索・区分のボタンで使う。ver 0.9.7) */
   | { kind: 'single'; entries: IScheduleEntry[]; finishedIds: number[]; underlying?: IScheduleEntry }
   /** finished:今日の単発予定がすべて終わったとき、長期の予定の下に薄く出す終わった予定 */
   /** extras:同じ日の、作業員の行き先のほかの行(2現場目など。ver 0.9.0)。帯の下に小さな箱で出す */

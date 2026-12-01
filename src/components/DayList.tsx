@@ -6,7 +6,7 @@ import { DateKey, formatTimeRange, ICell, IScheduleEntry } from '../core';
 import { getCategoryStyle, HOLIDAY_WORK_STYLE, ICategoryStyle, LEAVE_STYLE } from './categoryStyle';
 import { finishedLabel, formatPeriod } from './format';
 import { Icon } from './Icon';
-import { EntryBox, LeaveBadge } from './ScheduleCell';
+import { EntryBox, hiddenEntryNote, LeaveBadge } from './ScheduleCell';
 import { IGridGroup } from './WeekGrid';
 import styles from './ScheduleBoard.module.scss';
 
@@ -164,9 +164,26 @@ const DayCell: React.FC<{ cell: ICell | undefined; onEdit?: (entry: IScheduleEnt
     default:
       body = undefined;
   }
+  // 休暇・休日出勤に隠れた単発の予定:直せる人(本人・管理者。onEdit がある)にだけ薄く出す(ver 0.9.7)
+  const hiddenBy = c.kind === 'leave' || c.kind === 'holidayWork' ? c.kind : undefined;
+  const hidden = hiddenBy && onEdit && (c.kind === 'leave' || c.kind === 'holidayWork') ? c.hidden || [] : [];
   return (
     <>
       {body}
+      {hiddenBy &&
+        hidden.map((e) => (
+          <Detail
+            key={e.id}
+            entry={e}
+            onEdit={onEdit}
+            st={getCategoryStyle(e.category)}
+            label={e.category + hiddenEntryNote(hiddenBy).suffix}
+            place={e.title}
+            meta={entryMeta(e, false).concat(['ほかの人には表示されません'])}
+            note={e.note}
+            dimmed={true}
+          />
+        ))}
       {cell.badges.length > 0 && (
         <div className={styles.badges}>
           {cell.badges.map((b, i) => (

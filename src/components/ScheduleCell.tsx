@@ -110,25 +110,43 @@ function hideCategoryLabel(entry: IScheduleEntry): boolean {
   return entry.category === LEAVE_CATEGORY && entry.title === entry.category;
 }
 
-const SingleEntry: React.FC<{ entry: IScheduleEntry; onEdit?: (entry: IScheduleEntry) => void; finished?: boolean }> = ({
-  entry,
-  onEdit,
-  finished
-}) => {
+/**
+ * 総務の「1日」休暇・休日出勤に隠れた単発の予定の、区分名のあとに付ける文字と、マウスを乗せたときの説明(ver 0.9.7)。
+ * 本人と管理者にだけ薄く出して、変更・削除できるようにする
+ */
+export function hiddenEntryNote(kind: 'leave' | 'holidayWork'): { suffix: string; title: string } {
+  const what = kind === 'leave' ? '休暇' : '休日出勤';
+  return {
+    suffix: kind === 'leave' ? '(休暇の日)' : '(休出の日)',
+    title: '総務の' + what + 'と重なっているため、ほかの人には表示されません。押すと変更・削除できます'
+  };
+}
+
+const SingleEntry: React.FC<{
+  entry: IScheduleEntry;
+  onEdit?: (entry: IScheduleEntry) => void;
+  finished?: boolean;
+  /** 休暇・休日出勤に隠れた予定(薄く出し、区分名のあとに印を付ける) */
+  hiddenBy?: 'leave' | 'holidayWork';
+}> = ({ entry, onEdit, finished, hiddenBy }) => {
+  const note = hiddenBy ? hiddenEntryNote(hiddenBy) : undefined;
   const st = getCategoryStyle(entry.category);
   const time = formatTimeRange(entry.startTime, entry.endTime);
   return (
     <EntryBox
       entry={entry}
       onEdit={onEdit}
-      className={styles.single + (finished ? ' ' + styles.finished : '')}
+      className={styles.single + (finished || note ? ' ' + styles.finished : '')}
       style={{ borderLeftColor: st.color, background: st.background }}
-      title={entry.note || undefined}
+      title={note ? note.title : entry.note || undefined}
     >
       <Icon name={st.icon} color={st.color} className={styles.icon} />
       <span className={styles.entryText}>
-        {(finished || !hideCategoryLabel(entry)) && (
-          <span className={styles.categoryLabel}>{finished ? finishedLabel(entry.category) : entry.category}</span>
+        {(finished || note || !hideCategoryLabel(entry)) && (
+          <span className={styles.categoryLabel}>
+            {finished ? finishedLabel(entry.category) : entry.category}
+            {note ? note.suffix : ''}
+          </span>
         )}
         <span className={styles.place}>{entry.title}</span>
         {time && <span className={styles.time}>{time}</span>}
@@ -228,9 +246,15 @@ export const ScheduleCell: React.FC<IScheduleCellProps> = ({ cell, joinsPrev, jo
       body = undefined;
   }
 
+  // 休暇・休日出勤に隠れた単発の予定:直せる人(本人・管理者。onEdit がある)にだけ薄く出す(ver 0.9.7)
+  const hidden = (c.kind === 'leave' || c.kind === 'holidayWork') && onEdit ? c.hidden || [] : [];
+
   return (
     <>
       {body}
+      {hidden.map((e) => (
+        <SingleEntry key={e.id} entry={e} onEdit={onEdit} hiddenBy={c.kind as 'leave' | 'holidayWork'} />
+      ))}
       {cell.badges.length > 0 && (
         <div className={styles.badges}>
           {cell.badges.map((b, i) => (
