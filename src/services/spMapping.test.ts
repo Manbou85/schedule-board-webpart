@@ -34,10 +34,24 @@ describe('「日付のみ」の列の読み書き', () => {
     expect(spDateToKey('abc')).toBeUndefined();
   });
 
-  it('書き込むときは UTC の0時にする(そのまま読んでも、日本時間の0時にそろえて読んでも同じ日付)', () => {
-    expect(dateKeyToSp('2026-11-17')).toBe('2026-11-17T00:00:00Z');
-    expect(spDateToKey(dateKeyToSp('2026-11-17'))).toBe('2026-11-17');
-    expect(spDateToKey('2026-11-16T15:00:00Z')).toBe('2026-11-17');
+  it('書き込むときはサイトの時刻(日本)の0時にする(SharePoint の画面で入れた行と同じ形)', () => {
+    expect(dateKeyToSp('2026-11-17')).toBe('2026-11-16T15:00:00Z');
+    expect(dateKeyToSp('2026-12-01')).toBe('2026-11-30T15:00:00Z');
+    expect(dateKeyToSp('2027-01-01')).toBe('2026-12-31T15:00:00Z');
+    expect(dateKeyToSp('2028-03-01')).toBe('2028-02-29T15:00:00Z');
+  });
+
+  it('書いた値を読むと同じ日付に戻る。前の書き方(UTC の0時)の行も同じ日付で読める', () => {
+    ['2026-11-17', '2026-12-01', '2027-01-01', '2028-02-29'].forEach((key) => {
+      expect(spDateToKey(dateKeyToSp(key))).toBe(key);
+      expect(spDateToKey(key + 'T00:00:00Z')).toBe(key);
+    });
+  });
+
+  it('書いた値は、取り出す範囲(前後に1日広い)の中に入る', () => {
+    const { from, to } = rangeBounds('2026-11-16', '2026-11-22');
+    expect(dateKeyToSp('2026-11-16') >= from).toBe(true);
+    expect(dateKeyToSp('2026-11-22') <= to).toBe(true);
   });
 
   it('取り出す範囲は前後に1日広く取る', () => {
@@ -227,8 +241,8 @@ describe('予定 → リストに書き込む値', () => {
       WorkerId: 3,
       EntryType: '単発',
       Category: '在社',
-      StartDate: '2026-11-17T00:00:00Z',
-      EndDate: '2026-11-17T00:00:00Z',
+      StartDate: '2026-11-16T15:00:00Z',
+      EndDate: '2026-11-16T15:00:00Z',
       StartTime: '',
       EndTime: '',
       Note: ''

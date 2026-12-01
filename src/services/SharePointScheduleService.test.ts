@@ -130,7 +130,7 @@ describe('SharePoint に書き込む', () => {
     const { service, calls } = makeService([{ match: "ScheduleEntries')/items", json: { Id: 99 } }]);
     expect(await service.createEntry(entry)).toEqual({ ...entry, id: 99 });
     expect(calls[0].method).toBe('POST');
-    expect(JSON.parse(calls[0].options.body || '{}')).toMatchObject({ WorkerId: 3, EntryType: '単発', StartDate: '2026-11-17T00:00:00Z' });
+    expect(JSON.parse(calls[0].options.body || '{}')).toMatchObject({ WorkerId: 3, EntryType: '単発', StartDate: '2026-11-16T15:00:00Z' });
   });
 
   it('区分「休暇」:リストの選択肢がまだ「休み」なら「休み」で書き、「休暇」に変えたあとは「休暇」で書く', async () => {
