@@ -176,7 +176,9 @@ export function resolveCell(
         ? { kind: 'single' as const, entries: singles, finishedIds: finished.map((e) => e.id), underlying: workingPeriod }
         : { kind: 'single' as const, entries: singles, finishedIds: finished.map((e) => e.id) }
       : undefined;
-  const leaveContent = fullDayLeave ? { kind: 'leave' as const, leave: fullDayLeave } : undefined;
+  // 休暇・休日出勤に隠れた単発の予定(本人と管理者にだけ薄く出して、直せるようにする。ver 0.9.7)
+  const hidden = singles.length > 0 ? { hidden: singles } : {};
+  const leaveContent = fullDayLeave ? { kind: 'leave' as const, leave: fullDayLeave, ...hidden } : undefined;
 
   // 1. 休暇(1日)。設定で「単発の予定を優先」にしているときは、単発の予定がある日だけ単発の予定を出す
   if (leaveContent) {
@@ -187,7 +189,7 @@ export function resolveCell(
   // 2. 休日出勤
   if (holidayWorks.length > 0) {
     const hw = holidayWorks[0];
-    cell.content = { kind: 'holidayWork', holidayWork: hw, timeText: formatTimeRange(hw.startTime, hw.endTime) };
+    cell.content = { kind: 'holidayWork', holidayWork: hw, timeText: formatTimeRange(hw.startTime, hw.endTime), ...hidden };
     return cell;
   }
 
@@ -243,14 +245,27 @@ export function groupByWorker(data: IWorkerDayData): Map<number, IWorkerDayData>
 /** その人のデータがないときに使う空のデータ */
 export const EMPTY_WORKER_DATA: IWorkerDayData = { entries: [], leaves: [], holidayWorks: [], crew: [] };
 
-/** 検索・絞り込みで使う、マスに表示されている文字(行き先・現場名、出勤先) */
+/**
+ * 単発の予定に隠れている長期の予定のうち、検索・区分のボタンで数えるもの(ver 0.9.7)。
+ * 外出などで一時的に隠れていても、その日に現場へ行く予定があることに変わりはないため。
+ * ただし単発の予定に区分「休暇」があれば、その日は現場へ行かないので数えない
+ */
+function hiddenPeriod(c: ICell['content']): IScheduleEntry | undefined {
+  if (c.kind !== 'single' || !c.underlying) {
+    return undefined;
+  }
+  return c.entries.some((e) => e.category === LEAVE_CATEGORY) ? undefined : c.underlying;
+}
+
+/** 検索・絞り込みで使う、マスに出ている文字(行き先・現場名、出勤先)。単発の予定に隠れた長期の予定も含める(ver 0.9.7) */
 export function cellPlaces(cell: ICell): string[] {
   const c = cell.content;
+  const hidden = hiddenPeriod(c);
   switch (c.kind) {
     case 'holidayWork':
       return [c.holidayWork.workPlace];
     case 'single':
-      return c.entries.map((e) => e.title);
+      return c.entries.map((e) => e.title).concat(hidden ? [hidden.title] : []);
     case 'period':
       return [c.entry.title].concat((c.extras || []).map((e) => e.title));
     default:
@@ -261,7 +276,8 @@ export function cellPlaces(cell: ICell): string[] {
 
 /**
  * マスに出ている区分(区分の絞り込み・人数のまとめのボタンで使う。「その日にその区分の予定がある人」)。
- * 作業員の行き先の2行目以降と、半日の休暇(午前休・午後休の札)も含める(ver 0.9.0)。同じ区分は1つにまとめる
+ * 作業員の行き先の2行目以降と、半日の休暇(午前休・午後休の札)も含める(ver 0.9.0)。
+ * 単発の予定に隠れた長期の予定も含める(ver 0.9.7。外出中でも、その日の現場の人として出す)。同じ区分は1つにまとめる
  */
 export function cellCategories(cell: ICell): string[] {
   const c = cell.content;
@@ -273,9 +289,11 @@ export function cellCategories(cell: ICell): string[] {
     case 'holidayWork':
       list = [HOLIDAY_WORK_CATEGORY];
       break;
-    case 'single':
-      list = c.entries.map((e) => e.category);
+    case 'single': {
+      const hidden = hiddenPeriod(c);
+      list = c.entries.map((e) => e.category).concat(hidden ? [hidden.category] : []);
       break;
+    }
     case 'period':
       list = [c.entry.category].concat((c.extras || []).concat(c.finished).map((e) => e.category));
       break;

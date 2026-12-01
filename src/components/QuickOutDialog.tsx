@@ -7,6 +7,7 @@ import { getCategoryStyle } from './categoryStyle';
 import { Icon } from './Icon';
 import { ModalPortal } from './ModalPortal';
 import styles from './ScheduleBoard.module.scss';
+import { useDialogKeys } from './useDialogKeys';
 
 export interface IQuickOutDialogProps {
   /** 最近の外出先(候補として出す) */
@@ -22,6 +23,7 @@ export const QuickOutDialog: React.FC<IQuickOutDialogProps> = (props) => {
   const [failure, setFailure] = React.useState('');
   const inputRef = React.useRef<HTMLInputElement>(null);
   const titleRef = React.useRef<HTMLHeadingElement>(null);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
   const st = getCategoryStyle('外出');
 
   // 開いたら行き先の欄へ(スマホなどタッチの機器では、キーボードが急に出ないよう見出しへ)。閉じたら元の場所に戻す
@@ -44,6 +46,8 @@ export const QuickOutDialog: React.FC<IQuickOutDialogProps> = (props) => {
       props.onClose();
     }
   };
+  // Esc はどこにフォーカスがあっても閉じる。Tab は画面の中だけを回る(ver 0.9.7)
+  useDialogKeys(dialogRef, close);
   const save = (option: IReturnOption): void => {
     setSaving(true);
     setFailure('');
@@ -60,19 +64,13 @@ export const QuickOutDialog: React.FC<IQuickOutDialogProps> = (props) => {
     <ModalPortal>
       <div
         className={styles.overlay}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            close();
-          }
-        }}
         onClick={(e) => {
           if (e.target === e.currentTarget) {
             close();
           }
         }}
       >
-        <div className={styles.dialog + ' ' + styles.quickDialog} role="dialog" aria-modal="true" aria-labelledby="sb-quick-title">
+        <div ref={dialogRef} className={styles.dialog + ' ' + styles.quickDialog} role="dialog" aria-modal="true" aria-labelledby="sb-quick-title">
           <div className={styles.dialogHead}>
             <h2 id="sb-quick-title" className={styles.dialogTitle} tabIndex={-1} ref={titleRef}>
               <span className={styles.quickTitle}>

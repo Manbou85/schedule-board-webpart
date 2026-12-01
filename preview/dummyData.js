@@ -130,8 +130,11 @@ function createDummyData(today) {
   // 午後休(会社の時間のとおり 13:00〜17:30 なので、札に時刻は出ない)
   leave(self, d(3), 'afternoon', '通院', { startTime: '13:00', endTime: '17:30' });
   holidayWork(self, d(5), SITES_BUILD[0]);
+  // 休日出勤と同じ日に入れていた単発の予定 → 本人と管理者にだけ薄く出て、押すと直せる(ver 0.9.7)
+  single(self, '資材の受け取り', d(5), '外出', { startTime: '10:00', endTime: '11:00' });
 
   // 休暇(1日)と単発予定が重なる人 → 休暇が優先されることの確認
+  // 隠れた単発予定は「管理者として見る」にすると薄く出る(ver 0.9.7)
   leave(build[1], d(1), 'fullDay');
   single(build[1], '現場説明会', d(1), '外出');
   // 本人が区分「休暇」で入れた休み(総務の申請がまだの急な休み)→ 総務の休暇と同じ見た目で出る

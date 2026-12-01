@@ -84,6 +84,8 @@ describe('期間判定', () => {
     expect(normalizeTime('9:30')).toBe('09:30');
     expect(normalizeTime(' 10:05 ')).toBe('10:05');
     expect(normalizeTime('０９：３０')).toBe('09:30');
+    expect(normalizeTime('09:30:00')).toBe('09:30');
+    expect(normalizeTime('9:30:15')).toBe('09:30');
     expect(normalizeTime('')).toBe('');
     expect(normalizeTime(undefined)).toBe('');
     expect(normalizeTime('午後')).toBe('午後'); // 時刻の形でなければそのまま

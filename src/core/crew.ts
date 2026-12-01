@@ -10,6 +10,7 @@
 
 import { LEAVE_CATEGORY } from './cellRule';
 import { addDays, normalizeEndDate } from './dateUtils';
+import { LEAVE_BADGE_LABELS } from './labels';
 import { DateKey, ICrewAssignment, ILeave, IScheduleEntry, IWorker, LeaveKind } from './types';
 
 /** 作業員の行き先を表示するときの区分(アイコンと色) */
@@ -95,6 +96,20 @@ export function classifyCrewTitle(title: string): CrewRowKind {
   return { type: 'site' };
 }
 
+/**
+ * 札の行の補足:札と同じ言葉(早退・遅刻・午前休・午後休)を書いた文字から1つ取り除く(ver 0.9.7)。
+ * 例「早退 15時」→ 札「早退」+補足「15時」(前は補足も「早退 15時」で、同じ言葉がくり返し出ていた)。
+ * 言葉を取ると何も残らないときは補足なし。「休暇 PM」のように札の言葉そのものが書かれていない行は、書いた文字のまま
+ */
+export function crewBadgeRemarks(title: string, label: string): string | undefined {
+  const t = (title || '').normalize('NFKC');
+  const i = t.indexOf(label);
+  const rest = (i < 0 ? t : t.slice(0, i) + ' ' + t.slice(i + label.length))
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s、,。.::・/-]+|[\s、,。.::・/-]+$/g, '');
+  return rest || undefined;
+}
+
 /** 札の行を、日ごとの札にするときの上限(まちがって長い期間を書かれても重くならないように) */
 const MAX_BADGE_DAYS = 62;
 
@@ -160,10 +175,15 @@ export function crewToEntries(
     if (kind.type === 'badge') {
       // 札:その期間の毎日に、総務の休暇と同じ形の札を作る(書いた文字は補足に)。
       // 表示中の期間がわかれば、その中の日だけ作る(長い期間の行でも、今見ている週に札が出るように)
+      const remarks = crewBadgeRemarks(title, LEAVE_BADGE_LABELS[kind.kind as Exclude<LeaveKind, 'other'>]);
       const from = shown && shown.start > a.startDate ? shown.start : a.startDate;
       const to = shown && shown.end < endDate ? shown.end : endDate;
       for (let d = from, i = 0; d <= to && i < MAX_BADGE_DAYS; d = addDays(d, 1), i++) {
-        leaves.push({ id: -(a.id * 100 + i), workerId: worker.id, date: d, kind: kind.kind, remarks: title, fromCrew: true });
+        const leave: ILeave = { id: -(a.id * 100 + i), workerId: worker.id, date: d, kind: kind.kind, fromCrew: true };
+        if (remarks) {
+          leave.remarks = remarks;
+        }
+        leaves.push(leave);
       }
       return;
     }

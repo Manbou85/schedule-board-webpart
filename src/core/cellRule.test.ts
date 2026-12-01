@@ -118,17 +118,22 @@ describe('1マスの表示ルール(6-2)', () => {
     const hw = holidayWork('2026-11-21', '本社');
     const s = single('2026-11-21', '研修会');
     const cell = resolveCell(SAT, W, data({ entries: [longSite, s], holidayWorks: [hw] }));
-    expect(cell.content).toEqual({ kind: 'holidayWork', holidayWork: hw, timeText: '08:00-17:30' });
+    // 隠れた単発の予定は hidden に持つ(本人と管理者にだけ薄く出して直せるように。ver 0.9.7)
+    expect(cell.content).toEqual({ kind: 'holidayWork', holidayWork: hw, timeText: '08:00-17:30', hidden: [s] });
   });
 
   it('1. 休暇(1日)は何よりも優先', () => {
     const lv = leave('2026-11-17', 'fullDay');
+    const out = single('2026-11-17', '外出');
     const cell = resolveCell(
       TUE,
       W,
-      data({ entries: [longSite, single('2026-11-17', '外出')], leaves: [lv], holidayWorks: [holidayWork('2026-11-17', '本社')] })
+      data({ entries: [longSite, out], leaves: [lv], holidayWorks: [holidayWork('2026-11-17', '本社')] })
     );
-    expect(cell.content).toEqual({ kind: 'leave', leave: lv });
+    expect(cell.content).toEqual({ kind: 'leave', leave: lv, hidden: [out] });
+    // 隠れた予定は、検索・区分のボタンには数えない
+    expect(cellPlaces(cell)).toEqual([]);
+    expect(cellCategories(cell)).toEqual(['休暇']);
   });
 
   it('設定を「単発の予定を優先」に切り替えると、単発の予定が休暇より優先になる(休日出勤よりは下)', () => {
@@ -348,5 +353,22 @@ describe('担当者ごとの振り分けと、検索用の文字', () => {
     const periodCell = resolveCell(TUE, W, data({ entries: [period('2026-11-01', '2026-11-30', 'A現場')] }));
     expect(cellPlaces(periodCell)).toEqual(['A現場']);
     expect(cellCategories(periodCell)).toEqual(['現場']);
+  });
+
+  it('単発の予定に隠れた長期の予定も、検索・区分のボタンで数える(ver 0.9.7)', () => {
+    const site = period('2026-11-01', '2026-11-30', 'A現場');
+    const out = single('2026-11-17', '銀行', { startTime: '10:00', endTime: '11:00' });
+    const cell = resolveCell(TUE, W, data({ entries: [site, out] }), undefined, { date: '2026-11-17', time: '10:30' });
+    expect(cell.content.kind).toBe('single');
+    expect(cellPlaces(cell)).toEqual(['銀行', 'A現場']);
+    expect(cellCategories(cell)).toEqual(['外出', '現場']);
+  });
+
+  it('単発の予定が区分「休暇」なら、隠れた長期の予定は数えない(その日は現場へ行かない)', () => {
+    const site = period('2026-11-01', '2026-11-30', 'A現場');
+    const off = single('2026-11-17', '休暇', { category: '休暇' });
+    const cell = resolveCell(TUE, W, data({ entries: [site, off] }));
+    expect(cellPlaces(cell)).toEqual(['休暇']);
+    expect(cellCategories(cell)).toEqual(['休暇']);
   });
 });
