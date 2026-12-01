@@ -8,6 +8,7 @@ import { formatMonthDay, formatPeriod, formatWeekday } from './format';
 import { Icon } from './Icon';
 import { ModalPortal } from './ModalPortal';
 import styles from './ScheduleBoard.module.scss';
+import { useDialogKeys } from './useDialogKeys';
 
 export interface IPeriodChoiceDialogProps {
   entry: IScheduleEntry;
@@ -23,6 +24,9 @@ export interface IPeriodChoiceDialogProps {
 export const PeriodChoiceDialog: React.FC<IPeriodChoiceDialogProps> = (props) => {
   const { entry, date } = props;
   const titleRef = React.useRef<HTMLHeadingElement>(null);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  // Esc はどこにフォーカスがあっても閉じる。Tab は画面の中だけを回る(ver 0.9.7)
+  useDialogKeys(dialogRef, props.onClose);
   const st = getCategoryStyle(entry.category);
   const dayText = formatMonthDay(date) + '(' + formatWeekday(date) + ')';
 
@@ -42,19 +46,13 @@ export const PeriodChoiceDialog: React.FC<IPeriodChoiceDialogProps> = (props) =>
     <ModalPortal>
       <div
         className={styles.overlay}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            props.onClose();
-          }
-        }}
         onClick={(e) => {
           if (e.target === e.currentTarget) {
             props.onClose();
           }
         }}
       >
-        <div className={styles.dialog + ' ' + styles.quickDialog} role="dialog" aria-modal="true" aria-labelledby="sb-period-title">
+        <div ref={dialogRef} className={styles.dialog + ' ' + styles.quickDialog} role="dialog" aria-modal="true" aria-labelledby="sb-period-title">
           <div className={styles.dialogHead}>
             <h2 id="sb-period-title" className={styles.dialogTitle} tabIndex={-1} ref={titleRef}>
               どちらにしますか?

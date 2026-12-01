@@ -25,6 +25,7 @@ import { formatMonthDay, formatWeekday } from './format';
 import { Icon } from './Icon';
 import { ModalPortal } from './ModalPortal';
 import styles from './ScheduleBoard.module.scss';
+import { useDialogKeys } from './useDialogKeys';
 
 export interface IEntryFormProps {
   /** 最初の入力内容(新しく登録するときは newDraft、編集のときは draftFromEntry) */
@@ -60,6 +61,7 @@ export const EntryForm: React.FC<IEntryFormProps> = (props) => {
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [places, setPlaces] = React.useState<string[]>([]);
   const titleRef = React.useRef<HTMLHeadingElement>(null);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
 
   const errors: IEntryErrors = validateDraft(draft);
   const shown: IEntryErrors = showErrors ? errors : {};
@@ -99,12 +101,16 @@ export const EntryForm: React.FC<IEntryFormProps> = (props) => {
     }
   };
 
-  const onKeyDown = (e: React.KeyboardEvent): void => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
+  // Esc:削除の確認中なら確認だけ閉じる(前は登録画面ごと閉じていた。ver 0.9.7)。Tab は画面の中だけを回る
+  useDialogKeys(dialogRef, () => {
+    if (confirmDelete) {
+      if (!saving) {
+        setConfirmDelete(false);
+      }
+    } else {
       close();
     }
-  };
+  });
 
   const save = (d: IEntryDraft): void => {
     const errs = validateDraft(d);
@@ -165,8 +171,8 @@ export const EntryForm: React.FC<IEntryFormProps> = (props) => {
 
   return (
     <ModalPortal>
-      <div className={styles.overlay} onKeyDown={onKeyDown}>
-        <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="sb-entry-title">
+      <div className={styles.overlay}>
+        <div ref={dialogRef} className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="sb-entry-title">
           <div className={styles.dialogHead}>
             <h2 id="sb-entry-title" className={styles.dialogTitle} tabIndex={-1} ref={titleRef}>
               {isEdit ? '予定を変更' : '予定を追加'}

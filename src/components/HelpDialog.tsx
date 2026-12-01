@@ -6,6 +6,7 @@ import { getCategoryStyle, HOLIDAY_WORK_STYLE, ICategoryStyle, LEAVE_STYLE } fro
 import { Icon } from './Icon';
 import { ModalPortal } from './ModalPortal';
 import styles from './ScheduleBoard.module.scss';
+import { useDialogKeys } from './useDialogKeys';
 
 export interface IHelpDialogProps {
   /** 区分の一覧(アイコンと色の見かたに出す) */
@@ -23,6 +24,7 @@ const LegendItem: React.FC<{ st: ICategoryStyle; label: string }> = ({ st, label
 
 export const HelpDialog: React.FC<IHelpDialogProps> = (props) => {
   const titleRef = React.useRef<HTMLHeadingElement>(null);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
 
   // 開いたら見出しに移動し、閉じたら元の場所に戻す(キーボード・読み上げの人のため)
   React.useEffect(() => {
@@ -37,19 +39,14 @@ export const HelpDialog: React.FC<IHelpDialogProps> = (props) => {
     };
   }, []);
 
-  const onKeyDown = (e: React.KeyboardEvent): void => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      props.onClose();
-    }
-  };
+  // Esc はどこにフォーカスがあっても閉じる。Tab は画面の中だけを回る(ver 0.9.7)
+  useDialogKeys(dialogRef, props.onClose);
   const contact = (props.contact || '').trim();
 
   return (
     <ModalPortal>
       <div
         className={styles.overlay}
-        onKeyDown={onKeyDown}
         onClick={(e) => {
           // 画面の外側(暗いところ)を押しても閉じる
           if (e.target === e.currentTarget) {
@@ -57,7 +54,7 @@ export const HelpDialog: React.FC<IHelpDialogProps> = (props) => {
           }
         }}
       >
-        <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="sb-help-title">
+        <div ref={dialogRef} className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="sb-help-title">
           <div className={styles.dialogHead}>
             <h2 id="sb-help-title" className={styles.dialogTitle} tabIndex={-1} ref={titleRef}>
               使い方
