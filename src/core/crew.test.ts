@@ -1,4 +1,4 @@
-import { classifyCrewTitle, crewToEntries, nameKey } from './crew';
+import { classifyCrewTitle, crewBadgeRemarks, crewToEntries, nameKey } from './crew';
 import { ICrewAssignment, IWorker } from './types';
 
 const workers: IWorker[] = [
@@ -120,6 +120,17 @@ describe('作業員の行き先の文字の読み分け(ver 0.9.0)', () => {
     expect(kind('PMビル改修')).toBe('site');
   });
 
+  it('札の補足は、札と同じ言葉を取り除いた残り(ver 0.9.7。くり返さない)', () => {
+    expect(crewBadgeRemarks('早退 15時', '早退')).toBe('15時');
+    expect(crewBadgeRemarks('15時早退', '早退')).toBe('15時');
+    expect(crewBadgeRemarks('遅刻(通院)', '遅刻')).toBe('(通院)');
+    expect(crewBadgeRemarks('早退', '早退')).toBeUndefined();
+    expect(crewBadgeRemarks('早退、', '早退')).toBeUndefined();
+    expect(crewBadgeRemarks('午後休 病院', '午後休')).toBe('病院');
+    // 札の言葉そのものが書かれていない行は、書いた文字のまま
+    expect(crewBadgeRemarks('休暇 PM', '午後休')).toBe('休暇 PM');
+  });
+
   it('札の行は予定にせず、期間の毎日に札を作る(書いた文字は補足)', () => {
     const { entries, leaves } = crewToEntries(
       [crew(30, '山田 太郎', { title: '早退 15時', startDate: '2026-11-17', endDate: '2026-11-18' })],
@@ -127,8 +138,8 @@ describe('作業員の行き先の文字の読み分け(ver 0.9.0)', () => {
     );
     expect(entries).toEqual([]);
     expect(leaves.map((l) => [l.date, l.kind, l.remarks, l.fromCrew])).toEqual([
-      ['2026-11-17', 'early', '早退 15時', true],
-      ['2026-11-18', 'early', '早退 15時', true]
+      ['2026-11-17', 'early', '15時', true],
+      ['2026-11-18', 'early', '15時', true]
     ]);
   });
 
