@@ -15,8 +15,8 @@ export const ENTRY_TYPE_LABELS: { [key in EntryType]: string } = {
  */
 export const COMPANY_WORKDAY_LABEL = '出勤日';
 
-/** 休暇リストの AcquisitionTime の選択肢 */
-export const LEAVE_KIND_LABELS: { [key in LeaveKind]: string } = {
+/** 休暇リストの AcquisitionTime の選択肢(other は知らない選択肢のため、ここにはない) */
+export const LEAVE_KIND_LABELS: { [key in Exclude<LeaveKind, 'other'>]: string } = {
   fullDay: '1日',
   morning: '午前',
   afternoon: '午後',
@@ -24,8 +24,8 @@ export const LEAVE_KIND_LABELS: { [key in LeaveKind]: string } = {
   early: '早退'
 };
 
-/** 予定表に出す休暇のバッジの文言 */
-export const LEAVE_BADGE_LABELS: { [key in LeaveKind]: string } = {
+/** 予定表に出す休暇のバッジの文言(知らない種類は選択肢の文字。leaveRules.ts の leaveBadgeLabel) */
+export const LEAVE_BADGE_LABELS: { [key in Exclude<LeaveKind, 'other'>]: string } = {
   fullDay: '休暇',
   morning: '午前休',
   afternoon: '午後休',
@@ -59,9 +59,15 @@ export function parseCompanyDayType(label: string | undefined): CompanyDayType |
   return target === COMPANY_WORKDAY_LABEL ? 'workday' : 'holiday';
 }
 
-/** '1日' → 'fullDay' など。知らない値は undefined */
+/**
+ * '1日' → 'fullDay' など(全角・半角のちがいは気にしない)。
+ * 知らない選択肢は 'other'(行は捨てずに、選択肢の文字のまま札にする。ver 0.9.6)。空欄は undefined(種類のわからない行は出さない)
+ */
 export function parseLeaveKind(label: string | undefined): LeaveKind | undefined {
-  return findKey(LEAVE_KIND_LABELS, label);
+  if (!(label || '').trim()) {
+    return undefined;
+  }
+  return findKey(LEAVE_KIND_LABELS, label) || 'other';
 }
 
 /**

@@ -168,7 +168,7 @@ export class SharePointScheduleService implements IScheduleDataService {
       this._getAll(
         this._list(this._lists.leavesList) +
           '/items?$select=' +
-          ['Id', l.date, l.kind, lookupIdField(l.worker), l.remarks].join(',') +
+          ['Id', l.date, l.kind, lookupIdField(l.worker), l.remarks, l.startTime, l.endTime].join(',') +
           '&$filter=' +
           encodeURIComponent(l.date + " ge datetime'" + b.from + "' and " + l.date + " le datetime'" + b.to + "'") +
           '&$top=' +

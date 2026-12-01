@@ -91,7 +91,8 @@ function createDummyData(today) {
     entries.push({ id: nextId++, workerId: w.id, title, entryType: 'period', category, startDate: start, endDate: end, ...extra });
   const single = (w, title, date, category, extra = {}) =>
     entries.push({ id: nextId++, workerId: w.id, title, entryType: 'single', category, startDate: date, endDate: date, ...extra });
-  const leave = (w, date, kind, remarks) => leaves.push({ id: nextId++, workerId: w.id, date, kind, remarks });
+  // extra:休みの時刻(startTime/endTime。休暇一覧が書く)や、知らない種類の選択肢の文字(kindLabel)。ver 0.9.6
+  const leave = (w, date, kind, remarks, extra = {}) => leaves.push({ id: nextId++, workerId: w.id, date, kind, remarks, ...extra });
   const holidayWork = (w, date, workPlace, startTime = '08:00', endTime = '17:30') =>
     holidayWorks.push({ id: nextId++, workerId: w.id, date, workPlace, startTime, endTime });
 
@@ -126,7 +127,8 @@ function createDummyData(today) {
   const self = build[0];
   single(self, '本社(安全大会)', d(2), '研修', { startTime: '13:00', endTime: '16:00' });
   single(self, '資材メーカー打合せ', d(2), '外出', { startTime: '09:00', endTime: '11:00' });
-  leave(self, d(3), 'afternoon', '13:00から休み');
+  // 午後休(会社の時間のとおり 13:00〜17:30 なので、札に時刻は出ない)
+  leave(self, d(3), 'afternoon', '通院', { startTime: '13:00', endTime: '17:30' });
   holidayWork(self, d(5), SITES_BUILD[0]);
 
   // 休暇(1日)と単発予定が重なる人 → 休暇が優先されることの確認
@@ -136,9 +138,14 @@ function createDummyData(today) {
   single(build[3], '休暇', d(1), '休暇');
   // 長期現場の途中に休暇・遅刻・早退
   leave(build[2], d(4), 'fullDay');
-  leave(civil[0], d(0), 'late', '10:00出社(通院)');
-  leave(civil[1], d(2), 'early', '15:00退社');
-  leave(civil[3], d(1), 'morning');
+  // 札の時刻(ver 0.9.6):遅刻「〜10:00」、早退「15:00〜」、出社の遅い午前休「〜11:00」
+  leave(civil[0], d(0), 'late', '通院', { startTime: '08:00', endTime: '10:00' });
+  leave(civil[1], d(2), 'early', undefined, { startTime: '15:00', endTime: '17:30' });
+  leave(civil[3], d(1), 'morning', undefined, { startTime: '08:00', endTime: '11:00' });
+  // 別のアプリで「9:30」の形で入った遅刻 →「〜09:30」
+  leave(civil[2], d(3), 'late', undefined, { startTime: '8:00', endTime: '9:30' });
+  // 時刻が空の前の行の早退 → 札だけ(帰る時刻がわからないので時刻は出ない)。補足はそのまま
+  leave(civil[5], d(4), 'early', '16時退社');
   // 休日出勤(土日)
   holidayWork(civil[0], d(5), SITES_CIVIL[0], '08:00', '12:00');
   holidayWork(civil[4], d(6), SITES_CIVIL[4]);
@@ -161,7 +168,10 @@ function createDummyData(today) {
   });
   const somu = byDept('総務部');
   single(somu[2], '安全衛生研修', d(3), '研修', { startTime: '10:00', endTime: '17:00' });
+  // 時刻が空の前の行の午後休 → 札だけ
   leave(somu[3], d(0), 'afternoon');
+  // リストに足された知らない種類(「時間休」)→ 選択肢の文字のまま札にする(ver 0.9.6)
+  leave(byDept('企画室')[0], d(2), 'other', undefined, { kindLabel: '時間休', startTime: '14:00', endTime: '16:00' });
 
   // ---- 営業部:外出・出張が多い(長期の予定なし) ----
   byDept('営業部').forEach((w, i) => {

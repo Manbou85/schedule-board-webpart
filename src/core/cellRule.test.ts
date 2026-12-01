@@ -165,6 +165,35 @@ describe('1マスの表示ルール(6-2)', () => {
     ]);
   });
 
+  it('札に休みの時刻を出す(ver 0.9.6。会社の時間と同じ端は省く)', () => {
+    const late: ILeave = { ...leave('2026-11-17', 'late'), startTime: '08:00', endTime: '10:00' };
+    const early: ILeave = { ...leave('2026-11-17', 'early', '通院'), startTime: '15:00', endTime: '17:30' };
+    const cell = resolveCell(TUE, W, data({ leaves: [early, late] }));
+    expect(cell.badges).toEqual([
+      { kind: 'late', label: '遅刻', timeText: '〜10:00' },
+      { kind: 'early', label: '早退', timeText: '15:00〜', remarks: '通院' }
+    ]);
+  });
+
+  it('会社の時間は設定で変えられる(午後休が 13:00〜17:00 の会社なら、17:30 までの午後休は時刻を出す)', () => {
+    const afternoon: ILeave = { ...leave('2026-11-17', 'afternoon'), startTime: '13:00', endTime: '17:30' };
+    const hours = { start: '08:30', lunchStart: '12:00', lunchEnd: '13:00', end: '17:00' };
+    expect(resolveCell(TUE, W, data({ leaves: [afternoon] })).badges).toEqual([{ kind: 'afternoon', label: '午後休' }]);
+    expect(resolveCell(TUE, W, data({ leaves: [afternoon] }), { leaveBeforeSingle: true, workHours: hours }).badges).toEqual([
+      { kind: 'afternoon', label: '午後休', timeText: '〜17:30' }
+    ]);
+  });
+
+  it('知らない種類の休暇は、選択肢の文字のまま最後に札にする。区分のボタンの「休暇」には入れない', () => {
+    const other: ILeave = { ...leave('2026-11-17', 'other'), kindLabel: '時間休', startTime: '14:00', endTime: '16:00' };
+    const cell = resolveCell(TUE, W, data({ leaves: [other, leave('2026-11-17', 'late')] }));
+    expect(cell.badges).toEqual([
+      { kind: 'late', label: '遅刻' },
+      { kind: 'other', label: '時間休', timeText: '14:00〜16:00' }
+    ]);
+    expect(cellCategories(cell)).toEqual([]);
+  });
+
   it('「1日」休暇の日はバッジを出さない', () => {
     const cell = resolveCell(TUE, W, data({ leaves: [leave('2026-11-17', 'fullDay'), leave('2026-11-17', 'afternoon')] }));
     expect(cell.content.kind).toBe('leave');

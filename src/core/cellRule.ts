@@ -16,9 +16,10 @@
 // 終わっていない単発予定がなく、長期の予定があれば、長期の予定を出して、その下に終わった予定を薄く出す。
 
 import { formatTimeRange, isDateInPeriod } from './dateUtils';
-import { LEAVE_BADGE_LABELS } from './labels';
+import { leaveBadgeLabel, leaveTimeText } from './leaveRules';
 import { INow, isFinishedEntry } from './quickOut';
 import { DateKey, ICell, IDayInfo, IHolidayWork, ILeave, ILeaveBadge, IScheduleEntry, LeaveKind } from './types';
+import { DEFAULT_WORK_HOURS, IWorkHours } from './workHours';
 
 /** 区分で絞り込むときに使う呼び名。休暇は「休暇」、休日出勤は「休日出勤」とする */
 export const LEAVE_CATEGORY = '休暇';
@@ -31,6 +32,11 @@ export interface ICellRuleOptions {
    * false にすると、単発の予定がある日だけ単発の予定を出す。単発の予定がなければ休暇(休日出勤より下には下げない)。
    */
   leaveBeforeSingle: boolean;
+  /**
+   * 会社の時間。休暇の札の時刻(遅刻 '〜10:00' など)を決めるのに使う(ver 0.9.6)。
+   * 省略すると初期値(08:00・昼休み 12:00〜13:00・17:30)。休暇一覧の設定と同じ値にする
+   */
+  workHours?: IWorkHours;
 }
 
 export const DEFAULT_CELL_RULE_OPTIONS: ICellRuleOptions = {
@@ -46,8 +52,8 @@ export interface IWorkerDayData {
   crew?: IScheduleEntry[];
 }
 
-/** バッジの並び順(1日の時間の流れに合わせる) */
-const BADGE_ORDER: LeaveKind[] = ['late', 'morning', 'afternoon', 'early'];
+/** バッジの並び順(1日の時間の流れに合わせる。知らない種類は最後) */
+const BADGE_ORDER: LeaveKind[] = ['late', 'morning', 'afternoon', 'early', 'other'];
 
 function compareTime(a?: string, b?: string): number {
   // 時刻のない予定は後ろへ
@@ -88,12 +94,16 @@ function dropCrewDuplicates(leaves: ILeave[]): ILeave[] {
   return leaves.filter((l) => !l.fromCrew || !leaves.some((o) => !o.fromCrew && o.kind === l.kind));
 }
 
-function makeBadges(leaves: ILeave[]): ILeaveBadge[] {
+function makeBadges(leaves: ILeave[], hours: IWorkHours): ILeaveBadge[] {
   const badges: ILeaveBadge[] = [];
   BADGE_ORDER.forEach((kind) => {
     leaves.forEach((l) => {
       if (l.kind === kind) {
-        const badge: ILeaveBadge = { kind, label: LEAVE_BADGE_LABELS[kind] };
+        const badge: ILeaveBadge = { kind, label: leaveBadgeLabel(l) };
+        const timeText = leaveTimeText(l, hours);
+        if (timeText) {
+          badge.timeText = timeText;
+        }
         if (l.remarks && l.remarks.trim()) {
           badge.remarks = l.remarks.trim();
         }
@@ -152,7 +162,7 @@ export function resolveCell(
     isHoliday: day.isHoliday,
     content: { kind: 'empty' },
     // 「1日」休暇の日は、午前休などのバッジは出さない(休暇の表示で十分なため)
-    badges: fullDayLeave ? [] : makeBadges(leaves)
+    badges: fullDayLeave ? [] : makeBadges(leaves, options.workHours || DEFAULT_WORK_HOURS)
   };
 
   const finished = singles.filter((e) => isFinishedEntry(e, now));

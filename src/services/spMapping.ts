@@ -217,14 +217,28 @@ export function mapLeave(row: ISpRow, f: ILeaveFields): ILeave | undefined {
   const id = num(row.Id);
   const workerId = num(row[lookupIdField(f.worker)]);
   const date = spDateToKey(row[f.date]);
-  const kind = parseLeaveKind(text(row[f.kind]));
+  // 知らない選択肢は捨てずに other(選択肢の文字のまま札にする。ver 0.9.6)。空欄の行は出さない
+  const kindLabel = text(row[f.kind]).trim();
+  const kind = parseLeaveKind(kindLabel);
   if (id === undefined || workerId === undefined || !date || !kind) {
     return undefined;
   }
   const leave: ILeave = { id, workerId, date, kind };
+  if (kind === 'other') {
+    leave.kindLabel = kindLabel;
+  }
   const remarks = text(row[f.remarks]).trim();
   if (remarks) {
     leave.remarks = remarks;
+  }
+  // 休みの時刻(ver 0.9.6)。'9:30'・全角も 'HH:MM' にそろえる。読めない文字(「8時」など)はそのまま入れ、札の計算で入っていないものとして扱う
+  const startTime = normalizeTime(text(row[f.startTime]));
+  const endTime = normalizeTime(text(row[f.endTime]));
+  if (startTime) {
+    leave.startTime = startTime;
+  }
+  if (endTime) {
+    leave.endTime = endTime;
   }
   return leave;
 }

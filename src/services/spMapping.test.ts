@@ -219,6 +219,20 @@ describe('リストの行 → 予定表のデータ', () => {
       mapLeave({ Id: 5, NameId: 3, Date: '2026-11-16T15:00:00Z', AcquisitionTime: '午後', Remarks: '13:00から' }, SP_FIELDS.leaves)
     ).toEqual({ id: 5, workerId: 3, date: '2026-11-17', kind: 'afternoon', remarks: '13:00から' });
     expect(mapLeave({ Id: 6, NameId: 3, Date: '2026-11-16T15:00:00Z', AcquisitionTime: '' }, SP_FIELDS.leaves)).toBeUndefined();
+    // 休みの時刻(ver 0.9.6):'9:30'・全角は 'HH:MM' にそろえる。空なら入れない
+    expect(
+      mapLeave(
+        { Id: 7, NameId: 3, Date: '2026-11-16T15:00:00Z', AcquisitionTime: '遅刻', StartTime: '8:00', EndTime: '9:30' },
+        SP_FIELDS.leaves
+      )
+    ).toEqual({ id: 7, workerId: 3, date: '2026-11-17', kind: 'late', startTime: '08:00', endTime: '09:30' });
+    expect(
+      mapLeave({ Id: 8, NameId: 3, Date: '2026-11-16T15:00:00Z', AcquisitionTime: '早退', StartTime: '', EndTime: null }, SP_FIELDS.leaves)
+    ).toEqual({ id: 8, workerId: 3, date: '2026-11-17', kind: 'early' });
+    // 知らない選択肢は捨てずに other(選択肢の文字を残す)
+    expect(
+      mapLeave({ Id: 9, NameId: 3, Date: '2026-11-16T15:00:00Z', AcquisitionTime: '時間休', StartTime: '14:00', EndTime: '16:00' }, SP_FIELDS.leaves)
+    ).toEqual({ id: 9, workerId: 3, date: '2026-11-17', kind: 'other', kindLabel: '時間休', startTime: '14:00', endTime: '16:00' });
 
     expect(
       mapHolidayWork(

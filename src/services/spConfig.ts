@@ -49,6 +49,9 @@ export interface ILeaveFields {
   /** 本人(WorkerNameList への参照列) */
   worker: string;
   remarks: string;
+  /** 休みの時刻(1行テキスト、'HH:MM')。休暇一覧が書く */
+  startTime: string;
+  endTime: string;
 }
 
 /** 休日出勤情報共有リスト(総務) */
@@ -114,7 +117,10 @@ export const SP_FIELDS: ISpFieldConfig = {
     date: 'Date',
     kind: 'AcquisitionTime',
     worker: 'Name',
-    remarks: 'Remarks'
+    remarks: 'Remarks',
+    // 2026-11-26 開発者が追加(1行テキスト、'HH:MM')。休暇一覧が登録するときに書く。ver 0.9.6 から読む
+    startTime: 'StartTime',
+    endTime: 'EndTime'
   },
   holidayWorks: {
     // 2026-11 開発者が確認済み。StartTime・EndTime は選択肢、Date は日付のみ

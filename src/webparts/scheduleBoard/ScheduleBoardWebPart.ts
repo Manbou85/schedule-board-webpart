@@ -11,7 +11,15 @@ import {
 } from '@microsoft/sp-property-pane';
 import { BaseClientSideWebPart } from '@microsoft/sp-webpart-base';
 
-import { DEFAULT_CELL_RULE_OPTIONS, DEFAULT_CREW_DEPARTMENTS, DEFAULT_EXCLUDED_DEPARTMENTS, Density, parseDensity } from '../../core';
+import {
+  DEFAULT_CELL_RULE_OPTIONS,
+  DEFAULT_CREW_DEPARTMENTS,
+  DEFAULT_EXCLUDED_DEPARTMENTS,
+  DEFAULT_WORK_HOURS,
+  Density,
+  normalizeWorkHours,
+  parseDensity
+} from '../../core';
 import { ScheduleBoard, IScheduleBoardProps, IViewPrefsStore } from '../../components/ScheduleBoard';
 import { SharePointScheduleService } from '../../services/SharePointScheduleService';
 import { DEFAULT_LIST_SETTINGS, ISpListSettings } from '../../services/spConfig';
@@ -35,6 +43,14 @@ export interface IScheduleBoardWebPartProps extends Partial<ISpListSettings> {
   pinSelfByDefault?: boolean;
   /** 総務の「1日」休暇と本人の単発予定が重なったら、休暇を優先する */
   leaveBeforeSingle?: boolean;
+  /**
+   * 会社の時間(休暇の札の時刻を決めるのに使う。ver 0.9.6)。'HH:MM'。空欄・読めない値なら初期値。
+   * 休暇一覧の設定と同じ名前・同じ値にする
+   */
+  workStart?: string;
+  lunchStart?: string;
+  lunchEnd?: string;
+  workEnd?: string;
 }
 
 /**
@@ -102,7 +118,10 @@ export default class ScheduleBoardWebPart extends BaseClientSideWebPart<ISchedul
       service,
       excludedDepartments: excluded.length > 0 ? excluded : DEFAULT_EXCLUDED_DEPARTMENTS,
       pinSelfByDefault: p.pinSelfByDefault !== false,
-      cellRuleOptions: { leaveBeforeSingle: p.leaveBeforeSingle !== false },
+      cellRuleOptions: {
+        leaveBeforeSingle: p.leaveBeforeSingle !== false,
+        workHours: normalizeWorkHours({ start: p.workStart, lunchStart: p.lunchStart, lunchEnd: p.lunchEnd, end: p.workEnd })
+      },
       // manifest の version は "*"(= package.json の version)
       version: this.manifest.version,
       title: p.title === undefined ? DEFAULT_TITLE : p.title,
@@ -140,6 +159,8 @@ export default class ScheduleBoardWebPart extends BaseClientSideWebPart<ISchedul
   protected getPropertyPaneConfiguration(): IPropertyPaneConfiguration {
     const d = DEFAULT_LIST_SETTINGS;
     const listNote = 'リストの名前、または「Lists/〜」の形の URL(空欄なら初期値)';
+    const h = DEFAULT_WORK_HOURS;
+    const timeNote = '「08:00」の形で入力します(空欄なら初期値)。休暇一覧の設定と同じにしてください';
     return {
       pages: [
         {
@@ -194,6 +215,15 @@ export default class ScheduleBoardWebPart extends BaseClientSideWebPart<ISchedul
                   offText: '単発予定を優先',
                   checked: DEFAULT_CELL_RULE_OPTIONS.leaveBeforeSingle
                 })
+              ]
+            },
+            {
+              groupName: '会社の時間(休暇の札の時刻に使います)',
+              groupFields: [
+                PropertyPaneTextField('workStart', { label: '始業', description: timeNote, placeholder: h.start }),
+                PropertyPaneTextField('lunchStart', { label: '昼休みの始まり(午前休の終わり)', description: timeNote, placeholder: h.lunchStart }),
+                PropertyPaneTextField('lunchEnd', { label: '昼休みの終わり(午後休の始まり)', description: timeNote, placeholder: h.lunchEnd }),
+                PropertyPaneTextField('workEnd', { label: '終業', description: timeNote, placeholder: h.end })
               ]
             },
             {
